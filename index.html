@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Candle Predictor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:18px}.card{background:#121d30;border:1px solid #263650;border-radius:16px;padding:16px;margin:12px 0}
+h1{font-size:22px;margin:4px 0}small,.muted{color:#9eacc2}.pill{display:inline-block;padding:6px 10px;border-radius:20px;background:#1d3850;color:#a8dcff;font-size:12px}
+button{background:#2b78d0;color:white;border:0;border-radius:10px;padding:12px 18px;font-size:15px;width:100%;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:#0d1728;border-radius:10px;padding:12px}
+.candles{display:flex;gap:8px;align-items:end;overflow:auto;padding:16px 2px;min-height:180px}
+.candle{min-width:52px;text-align:center;font-size:11px;color:#aab8ca}
+.stick{height:110px;display:flex;align-items:center;justify-content:center;position:relative}
+.wick{position:absolute;width:2px;height:90px;background:currentColor}
+.body{width:24px;border:1px solid currentColor;position:relative;z-index:1;border-radius:2px}
+.up{color:#20c997}.down{color:#ff647c}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #263650;font-size:13px}
+.warn{color:#ffd27a;font-size:12px;line-height:1.8}
+</style></head>
+<body><main>
+<div class="pill">نسخه آزمایشی · بدون معامله خودکار</div>
+<h1>AI Candle Predictor</h1><p class="muted">پیش‌بینی آزمایشی ۵ کندل آینده BTC/USDT · یک‌ساعته</p>
+<div class="card"><div class="grid">
+<div class="metric"><small>آخرین قیمت بسته‌شده</small><h2 id="price">—</h2></div>
+<div class="metric"><small>وضعیت مدل</small><h2 id="status">آماده</h2></div>
+</div><button onclick="loadForecast()">دریافت داده و پیش‌بینی جدید</button></div>
+<div class="card"><b>۵ کندل احتمالی آینده</b><div id="candles" class="candles"></div><div id="rows"></div></div>
+<div class="card"><b>آزمون تاریخی جداشده</b><div class="grid">
+<div class="metric"><small>درستی جهت کندل‌ها</small><h2 id="acc">—</h2></div>
+<div class="metric"><small>خطای میانگین بازده Close</small><h2 id="err">—</h2></div></div><p id="samples" class="muted"></p></div>
+<p class="warn">هشدار: این مدل اولیه است و ممکن است اشتباه کند. عدد دقت تاریخی، وین‌ریت معامله یا تضمین آینده نیست. تا زمان ارزیابی مستقل، برای تصمیم مالی از آن استفاده نکنید.</p>
+</main>
+<script>
+function fmt(x){return Number(x).toLocaleString('en-US',{maximumFractionDigits:2})}
+async function loadForecast(){
+ document.getElementById('status').textContent='در حال پردازش…';
+ try{
+  const r=await fetch('/api/forecast'); if(!r.ok) throw new Error((await r.json()).detail||'خطا');
+  const d=await r.json(); document.getElementById('price').textContent='$'+fmt(d.last_close);
+  document.getElementById('status').textContent='آماده';
+  const max=Math.max(...d.forecast.map(x=>x.high)), min=Math.min(...d.forecast.map(x=>x.low));
+  const span=Math.max(max-min,1);
+  document.getElementById('candles').innerHTML=d.forecast.map(c=>{
+   const up=c.close>=c.open, color=up?'up':'down';
+   const top=(max-c.high)/span*85+5, bottom=(max-c.low)/span*85+5;
+   const bodyTop=(max-Math.max(c.open,c.close))/span*85+5;
+   const bodyHeight=Math.max(Math.abs(c.close-c.open)/span*85,3);
+   return `<div class="candle ${color}"><div class="stick"><div class="wick" style="top:${top}px;height:${Math.max(bottom-top,3)}px"></div><div class="body" style="position:absolute;top:${bodyTop}px;height:${bodyHeight}px;background:${up?'#20c997':'#ff647c'}"></div></div><b>${up?'صعودی':'نزولی'}</b><br>کندل ${c.step}</div>`;
+  }).join('');
+  document.getElementById('rows').innerHTML=d.forecast.map(c=>`<div class="row"><b>کندل ${c.step}</b><span>باز: ${fmt(c.open)} · بسته: ${fmt(c.close)}</span></div>`).join('');
+  document.getElementById('acc').textContent=d.validation.holdout_direction_accuracy_percent+'%';
+  document.getElementById('err').textContent=d.validation.mean_absolute_close_return_error_percent+'%';
+  document.getElementById('samples').textContent='نمونه‌های آزمون: '+d.validation.samples+' — '+d.validation.warning;
+ }catch(e){document.getElementById('status').textContent='خطا';alert('دریافت داده/پیش‌بینی ناموفق بود: '+e.message)}
+}
+</script></body></html>
